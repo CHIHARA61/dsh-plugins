@@ -9,7 +9,7 @@
     "web_search": {
       "description": "在网上检索最新信息。返回一个可选的摘要答案，以及一组来源 URL。",
       "parameters": {
-        "properties.queries.description": "1–4 条搜索查询；它们的结果会被合并。"
+        "properties.queries.description": "1–10 条搜索查询；它们的结果会被合并。"
       }
     },
     "workflow": {

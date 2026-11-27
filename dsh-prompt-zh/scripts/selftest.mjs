@@ -22,6 +22,7 @@ import {
 	translateAssembly
 } from '../lib/translate.js';
 import { apply } from '../index.js';
+import { createToolDefinitionTranslator } from '../lib/tool-defs.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_DIR = resolve(HERE, '..');
@@ -92,18 +93,32 @@ if (reportPath !== undefined) {
 } else {
 	// 没有报告时用词表自己的 `en` 基线当输入。带 `capture` 的动态条目没有基线，
 	// 它们的各个分支在上面 explicit 的 variants 列表里单独覆盖。
+	//
+	// `variants` 条目（`interrupt_agent` 的 description 就是）没有 `en`：拿第一个
+	// `exact` 分支当样本输入，否则这个循环会拿整个条目对象去匹配，永远报 drift。
+	const sampleEnglish = (entry) => {
+		if (typeof entry?.en === 'string') return entry.en;
+		if (Array.isArray(entry?.variants)) return entry.variants.find((variant) => typeof variant.exact === 'string')?.exact;
+		return undefined;
+	};
 	for (const [pathName, entry] of Object.entries(dict.sections)) {
-		if (typeof entry.en === 'string') expectTranslated('section', pathName, entry.en, entry);
+		const english = sampleEnglish(entry);
+		if (english !== undefined) expectTranslated('section', pathName, english, entry);
 	}
 	for (const [pathName, entry] of Object.entries(dict.contexts)) {
-		if (typeof entry.en === 'string') expectTranslated('context', pathName, entry.en, entry);
+		const english = sampleEnglish(entry);
+		if (english !== undefined) expectTranslated('context', pathName, english, entry);
 	}
 	for (const [toolName, tool] of Object.entries(dict.tools)) {
 		if (tool.description === undefined) failures.push(`tools.${toolName}：缺少 description 译文`);
-		else expectTranslated('tool', toolName, tool.description.en ?? tool.description, tool.description);
+		else {
+			const english = sampleEnglish(tool.description);
+			if (english !== undefined) expectTranslated('tool', toolName, english, tool.description);
+		}
 		for (const [parameter, entry] of Object.entries(tool.parameters ?? {})) {
-			if (typeof entry.en !== 'string') continue;
-			expectTranslated('param', `${toolName}.${parameter}`, entry.en, entry);
+			const english = sampleEnglish(entry);
+			if (english === undefined) continue;
+			expectTranslated('param', `${toolName}.${parameter}`, english, entry);
 		}
 	}
 }
@@ -152,8 +167,23 @@ const variants = [
 	],
 	[
 		'context',
-		'team:identity',
-		'You are the Team Lead named "lead".\nUse list_agents({}) to find your teammates and their names.\nTo message another teammate, use send_message({ target: "<teammate name>", message: "..." }).'
+		'approval:policy / enabled',
+		'Approval prompts are enabled in this session: operations that require approval may ask through the configured answerers; without an available answerer, the request fails closed.'
+	],
+	[
+		'context',
+		'subagent:identity / root',
+		'You are the root agent. Your name is "lead".\n\nTo message other agents, use send_message({ agent: "<agent-name>", message: "..." }).\nUse list_agents({}) to find your collaborator agents and their names.'
+	],
+	[
+		'context',
+		'subagent:identity / subagent',
+		'You are a subagent delegated by agent "lead".\nYour name is "reviewer".\nThe root agent of your collaboration tree is "lead".\n\nTo message other agents, use send_message({ agent: "<agent-name>", message: "..." }).\nUse list_agents({}) to find your collaborator agents and their names.'
+	],
+	[
+		'context',
+		'subagent:identity / unauthorized',
+		'Your agent id is "abc". Your subagent tree root is unavailable. Continue independent work; subagent discovery and messaging require an active root.'
 	]
 ];
 for (const [kind, pathName, english] of variants) {
@@ -357,6 +387,29 @@ expectDegrade(
 	dict.contexts['sandbox:policy'],
 	'Current DSH file policy: network-deny. The DSH file sandbox also blocks sockets.'
 );
+
+// —— 工具定义就地翻译：0.2.2 的 schema 由 tool provider 拥有，只能改注册定义。————
+{
+	const readTool = dict.tools.read;
+	const originalDescription = readTool.description.en;
+	const originalParameter = readTool.parameters['properties.file_path.description'].en;
+	const definition = {
+		name: 'read',
+		description: originalDescription,
+		parameters: { type: 'object', properties: { file_path: { type: 'string', description: originalParameter } } }
+	};
+	const translator = createToolDefinitionTranslator({ definitions: () => [definition] }, { current: () => dict }, undefined);
+	const first = translator.refresh();
+	if (!HAS_CJK.test(definition.description)) failures.push('工具 description 没有就地换成中文');
+	if (!HAS_CJK.test(definition.parameters.properties.file_path.description)) failures.push('工具参数说明没有就地换成中文');
+	if (first.length !== 1 || first[0].description?.status !== 'translated') failures.push('工具定义翻译没有产出 translated 覆盖率记录');
+	if (!first[0].parameters.some((note) => note.status === 'translated')) failures.push('工具参数翻译没有产出 translated 覆盖率记录');
+	translator.refresh();
+	if (definition.description !== first[0].description.zh) failures.push('第二次 refresh 改动了已翻译的 description（不幂等）');
+	translator.dispose();
+	if (definition.description !== originalDescription) failures.push('dispose 没有还原工具 description');
+	if (definition.parameters.properties.file_path.description !== originalParameter) failures.push('dispose 没有还原工具参数说明');
+}
 
 if (process.argv.includes('--show')) console.log(notes.join('\n'));
 

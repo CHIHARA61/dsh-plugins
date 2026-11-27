@@ -35,6 +35,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import z from '@deepseek-ai/schemastery';
 import { DEFAULTS, buildConfig, safeConfig } from './lib/config.js';
+import { createToolDefinitionTranslator } from './lib/tool-defs.js';
 import {
 	THINKING_SECTION_NAME,
 	THINKING_SECTION_ORDER,
@@ -81,6 +82,32 @@ export function apply(ctx, config) {
 	/** 已经报过的问题（`status:path`），避免每次装配都刷同一批警告。 */
 	const reported = new Set();
 
+	/**
+	 * DSH 0.2.2 起，装配瀑布拿不到工具 schema（由 tool provider 拥有），只能直接改
+	 * 工具注册定义。`tools` 是可选的：宿主没有这个服务、或定义不可写时，退回只翻段落。
+	 */
+	let toolTranslator;
+	if (settings.tools !== false && typeof ctx.inject === 'function') {
+		ctx.inject(['tools'], (child) => {
+			const translator = createToolDefinitionTranslator(child.tools, loader, logger);
+			toolTranslator = translator;
+			child.effect(
+				() => () => {
+					translator.dispose();
+					if (toolTranslator === translator) toolTranslator = undefined;
+				},
+				'prompt-zh.tool-definitions'
+			);
+			try {
+				translator.refresh();
+			} catch (error) {
+				if (logger !== undefined) {
+					logger.warn(`[prompt-zh] 工具说明就地翻译不可用，本版本只翻段落：${error instanceof Error ? error.message : String(error)}`);
+				}
+			}
+		});
+	}
+
 	if (configError !== undefined && logger !== undefined) {
 		logger.warn(
 			`[prompt-zh] Config schema 构造失败（设置页会缺失，翻译不受影响）：${configError instanceof Error ? configError.message : String(configError)}`
@@ -108,6 +135,19 @@ export function apply(ctx, config) {
 		try {
 			const dict = loader.current(logger);
 			const notes = translateAssembly(result, settings, dict);
+
+			// 0.2.2 的装配结果里没有 tools：工具说明改由注册定义承载，这里补上覆盖率记录。
+			// 旧版本（装配带 tools）仍走 translateAssembly 那条路，避免重复翻译。
+			if (settings.tools !== false && toolTranslator !== undefined) {
+				try {
+					const toolNotes = toolTranslator.refresh();
+					if (!Array.isArray(result.tools) || result.tools.length === 0) notes.tools = toolNotes;
+				} catch (error) {
+					if (logger !== undefined) {
+						logger.warn(`[prompt-zh] 本轮无法刷新工具说明：${error instanceof Error ? error.message : String(error)}`);
+					}
+				}
+			}
 
 			// 用户自己的 persona（或别的插件）已经要求过「用中文思考」时，把自己那一段清空：
 			// 空文本的段落 DSH 渲染时会丢掉，等于本轮没显示。段落本身仍留在注册表里，

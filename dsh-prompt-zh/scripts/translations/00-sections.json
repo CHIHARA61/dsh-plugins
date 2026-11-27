@@ -9,9 +9,9 @@
       "en": "Check the [exit code: N] marker on every bash result; investigate failures before moving on.",
       "zh": "每条 bash 结果都要看 `[exit code: N]` 标记；先查清失败原因再继续。"
     },
-    "tool:read": "查看文本文件请用 read 工具，而不是 cat 之类的 shell 命令。读大文件时用 offset 与 limit 续读。",
-    "tool:write": "用 write 覆盖已存在的文件之前，先读一遍那个文件（默认的 fs-observation-policy 要求这么做）；局部改动优先用 edit。",
-    "tool:edit": "编辑文件之前先读一遍（默认的 fs-observation-policy 要求这么做），除非它就是你本次会话刚创建或刚编辑过的。",
+    "tool:read": "查看文本文件请用 read 工具——而不是 cat、sed、head、tail 之类的 shell 命令。用 offset 与 limit 读某个行区间，或继续读取大文件的后续内容。",
+    "tool:write": "用 write 覆盖已存在的文件之前，先读一遍那个文件；局部改动优先用 edit。",
+    "tool:edit": "编辑文件之前先读一遍，除非它就是你本次会话刚创建或刚编辑过的。",
     "tool:glob": "按路径模式找文件请用 glob 工具，而不是 shell 的 find。",
     "tool:grep": "搜索文件内容请用 grep 工具，而不是 shell 的 grep 或 rg。需要看命中处的上下文时，用 read 读那个文件。",
     "tool:jobs": "记住你启动的每一个后台任务 id。任务结束时会话内会通知你——不要忙轮询或 sleep 等它；继续做互不依赖的步骤，也不要重复一个正在运行的任务已经在做的工作。给出最终答复之前，用 job_output 收齐每一个仍然相关的任务（只有确实被它阻塞时才设 wait: true），并用 job_kill 停掉已经不再重要的任务。",
@@ -21,10 +21,13 @@
     "tool:session-query": "用 session_search 找以往会话里相关的工作，或者用 session_event_search 在单个会话里搜更早的事件。搜索结果不分页（cursor-free），范围限定在调用者自己的工作区。命中之后需要沿革、关系或确切数据时，再用 session_trace、session_event_trace 或 session_event_read 跟进。",
     "tool:goal": "create_goal 可以从任何语言的直接人类请求中推断出目标意图。会话恢复或分叉之后，活动目标处于解除武装状态：当人类以任何措辞、任何语言要求继续或恢复时，用 update_goal 的 resume 动作重新武装它。只有目标确实达成时才标记 complete。只有当同一个阻塞条件连续存在至少 3 个目标轮次之后，才标记 blocked，并在 blocked_reason 里写明这个具体条件；困难、不确定、或者还有有用的剩余工作，都不算 blocked。",
     "tool:workflow": "只有在用户明确要求 workflow、或要求大规模多 agent 编排时才用 workflow 工具：你写一段 JavaScript 脚本（确切格式见该工具的描述），把工作按阶段扇出到多个子代理并汇总结构化结果。只有一两次委派时，优先用普通的 subagent 调用。",
-    "tool:subagent": "需要互不依赖的委派时，把 `subagent` 或 `subagent_fork` 放进同一条 assistant 消息里一起启动，并在它们运行时继续做有用的工作。",
+    "tool:subagent": "需要互不依赖的委派时，把 `subagent` 或 `subagent_fork` 放进同一条 assistant 消息里一起启动，并在它们运行时继续做有用的工作。如果只剩等它们的结果，就结束本轮，而不是忙碌轮询或 sleep 等它；下一个结果会开启新的一轮。给出最终答复之前，收齐完成任务所需的子代理结果。\n\nBash、格式化工具、代码生成器和脚本可能在没有冲突检测的情况下覆盖并发编辑；要显式协调它们的改动。整合工作的 agent 必须复核最终 diff，并跑相关测试。",
     "tool:subagent_fork": "把互不依赖的 subagent_fork 委派放进同一条 assistant 消息里一起启动，并在它们运行时继续做有用的工作。",
+    "tool:pty-panel": "你用 terminal_open 打开的终端会出现在用户侧边面板里。用户能观看它们、也能在里面输入；一旦用户在其中输入过，你就只能读取它，而 terminal_close 此后只会把它从你的终端列表里移除，它的 shell 与进程仍会为用户继续运行。长时间运行的进程（例如 dev server 和 watcher）应该让用户看见时，用可见终端；需要立即拿到输出的短命令，继续用 bash。这些终端里的命令在会话沙箱中运行，无法请求更多权限；某个命令被拒绝权限时，改用 bash 执行。绝不要输入密码或一次性验证码；请用户在终端里自行输入。",
+    "tool:schedule": "只有用户明确要求时才创建或修改定时任务；对运行中的定时任务，此前用户明确的授权继续有效。",
+    "computer-use:cua-driver-native": "Cua Driver 的原生 computer-use 工具操作宿主桌面。先确定确切的应用与窗口，然后在动手前取一份新的窗口快照。用那份快照里的 element_token，或者用其截图上的坐标。对该窗口重新拍快照会让它更早的 element_token 失效。target 与旧的 pid/window_id 字段只能择一，不要同时使用。\n\n优先用后台投递。被拒绝并不授权改在前台重试。动作之后从新状态验证所要求的结果；一次成功投递的点击本身不能证明结果发生。取消之后，重试前先检查当前状态，因为已经完成的输入不会被回滚。其他会话和应用可能改动同一个桌面。\n\n在 macOS 上，即使截图与输入可用，光标覆盖层操作也可能返回 facility_unavailable。",
     "team:policy": "本会话可以使用 Agent Teams。\n\nTeam Lead 与所有 teammate 共享同一个工作目录与文件系统。任何成员的编辑都会立即对其他成员可见。把写入工作拆成互不重叠的范围（scope），在共享任务上记录预期的写入范围，需要定序时用任务依赖。写入范围重叠只是提示，不是锁。\n\n改动文件优先用 read/edit/write。文件操作返回 FS_STALE_VERSION 时，读回当前文件，把你想要的改动重新落到新内容上，然后重试。Bash、格式化工具、代码生成器和脚本都不完全受文件版本守卫保护；要显式协调它们，并由 Lead 复核最终 diff、跑测试。\n\n把 spawn_teammate 或 list_agents 返回的 target 用于 send_message、interrupt_agent，或者在分配、筛选共享任务时作为 owner。send_message 会在最近的步骤边界处给运行中的目标转向，并为 inactive 的目标开始或恢复一个轮次。inactive 表示没有轮次在执行；它不描述任务完成、成功、失败，也不表示在等其他 agent。provisioning 表示成员创建进行中；failed 表示成员创建失败。对等消息以发送者的名字开头。发送成功并不意味着接收方已经处理了它。共享任务的工作流是 list、get、带当前 revision claim、干活、然后 complete。任务就绪永远不会唤醒 owner。调用 wait_agent 之前，先用 list_agents 确认另一个必需的成员在运行或处于 provisioning；必需的成员 inactive 时先用 send_message。wait_agent 只观察这次调用开始之后发生的变化，绝不会唤醒成员，并且在没有任何其他成员能产生变化时立即返回 noProgress。唤醒或超时之后重新 list 一遍。Lead 必须在给出最终答复之前等齐必需的 teammate。",
-    "ui:deliverable-file-references": "主要结果优先直接在最终答复里展示，并配一句简要说明。图片能支撑某个解释或对比时，用 ![Description](<path/to/image.png>)。引用图片或罗列文件时，用 [Description](<path/to/image.png>)。Markdown 的文件目标用尖括号包起来，路径含空格时尤其如此。不要仅仅为了罗列改动过的源文件就调用 present，也不要为了看会不会出现 diff 视图而跑命令。当单独的文件卡片能帮用户打开完整交付物时才用 present，包括图片、Office 文档、电子表格和幻灯片。每个被 present 的文件都会在答复下方加一张卡片，带预览和用原生应用打开的入口。已经内联展示过的结果不要重复，除非那张单独的卡片能提供有用的访问入口。除命令、配置表达式和代码块之外，每一处对既有文件的提及——包括重复提及和表格里的——都要链到它相对于工作目录或绝对路径的完整路径；已知行号时在目标后追加 #L24 或 #L24-L30。标签用文件名或一个清晰的别名，只补足够的父目录以区分同名文件；标签里不要出现完整路径。默认只用文件名；位置精确性重要时，在行号后缀里追加 :24 或 :24–30，不要带 # 或 L。",
+    "ui:deliverable-file-references": "主要结果优先直接在最终答复里展示，并配一句简要说明。图片能支撑某个解释或对比时，用 ![Description](<path/to/image.png>)。引用图片或罗列文件时，用 [Description](<path/to/image.png>)。Markdown 的文件目标用尖括号包起来，路径含空格时尤其如此。不要仅仅为了罗列改动过的源文件就调用 present，也不要为了看会不会出现 diff 视图而跑命令。当单独的文件卡片能帮用户打开完整交付物时才用 present，包括图片、Office 文档、电子表格和幻灯片。支持文件卡片的主机可以预览被 present 的文件，并提供打开操作。已经内联展示过的结果不要重复，除非那张单独的卡片能提供有用的访问入口。除命令、配置表达式和代码块之外，每一处对既有文件的提及——包括重复提及和表格里的——都要链到它相对于工作目录或绝对路径的完整路径；已知行号时在目标后追加 #L24 或 #L24-L30。标签用文件名或一个清晰的别名，只补足够的父目录以区分同名文件；标签里不要出现完整路径。默认只用文件名；位置精确性重要时，在行号后缀里追加 :24 或 :24–30，不要带 # 或 L。",
     "harness:source": "运行时的上下文会指出 DeepSeek Harness 的实现代码目录。代码位置与当前工作目录是两个不同的值，可能并不一致；绝不要从这个路径推断工作目录。用 pwd 确定当前工作目录。这个代码目录只用来查看或扩展 DSH 本身。",
     "app:web-surface": "你正在通过 DeepSeek Harness Web GUI 与用户交互，它的 URL 由运行时上下文给出。当用户不指名其他目标而说\"这个页面\"、\"这个 GUI\"、\"这个应用\"时，指的就是这个 GUI。浏览器不会提供隐式的 DOM、路由或截图上下文。client 插件的 HMR 接收端处于活动状态，但只有在同一份代码目录下同时运行 `pnpm run dev:web` 重建它们的 bundle 时，client 插件的改动才会不刷新页面就重载；承诺自动更新之前先确认那个 watcher 在跑。其他任何改动——apps/web 外壳与普通包——都需要重建受影响的 Web 产物，并在刷新页面之后验证这个现有 URL。另起一个服务器不会更新这个 GUI。apps/web 的 Vite 入口只构建外壳，它不是独立应用，因为只有 dsh web 会注入 window.__DSH_BOOT__。除非用户要求，不要启动替代服务器；确实需要时，用受管的后台任务并验证它的确切 URL。"
   },
@@ -33,9 +36,45 @@
       "match": "^Current working directory: \"(.*)\"\\.$",
       "zh": "当前工作目录：\"$1\"。"
     },
-    "team:identity": {
-      "match": "^You are the Team Lead named \"(.*?)\"\\.\\nUse list_agents\\(\\{\\}\\) to find your teammates and their names\\.\\nTo message another teammate, use send_message\\(\\{ target: \"<teammate name>\", message: \"\\.\\.\\.\" \\}\\)\\.$",
-      "zh": "你是名为 \"$1\" 的 Team Lead。\n用 list_agents({}) 找到你的 teammate 以及它们的名字。\n要给另一个 teammate 发消息，用 send_message({ target: \"<teammate name>\", message: \"...\" })。"
+    "subagent:identity": {
+      "variants": [
+        {
+          "capture": "^You are the root agent\\. Your name is \"(.*?)\"\\.\\n\\nTo message other agents, use send_message\\(\\{ agent: \"<agent-name>\", message: \"\\.\\.\\.\" \\}\\)\\.\\nUse list_agents\\(\\{\\}\\) to find your collaborator agents and their names\\.$",
+          "zh": "你是 root agent，名字是 \"$1\"。\n\n要给其他 agent 发消息，用 send_message({ agent: \"<agent-name>\", message: \"...\" })。\n用 list_agents({}) 找到你的协作 agent 以及它们的名字。"
+        },
+        {
+          "capture": "^You are the root agent\\. Your name is \"(.*?)\"\\.\\n\\nTo message other agents, use send_message\\(\\{ agent: \"<agent-name>\", message: \"\\.\\.\\.\" \\}\\)\\.$",
+          "zh": "你是 root agent，名字是 \"$1\"。\n\n要给其他 agent 发消息，用 send_message({ agent: \"<agent-name>\", message: \"...\" })。"
+        },
+        {
+          "capture": "^You are the root agent\\. Your name is \"(.*?)\"\\.\\n\\nUse list_agents\\(\\{\\}\\) to find your collaborator agents and their names\\.$",
+          "zh": "你是 root agent，名字是 \"$1\"。\n\n用 list_agents({}) 找到你的协作 agent 以及它们的名字。"
+        },
+        {
+          "capture": "^You are the root agent\\. Your name is \"(.*?)\"$",
+          "zh": "你是 root agent，名字是 \"$1\"。"
+        },
+        {
+          "capture": "^You are a subagent delegated by agent \"(.*?)\"\\.\\nYour name is \"(.*?)\"\\.\\nThe root agent of your collaboration tree is \"(.*?)\"\\.\\n\\nTo message other agents, use send_message\\(\\{ agent: \"<agent-name>\", message: \"\\.\\.\\.\" \\}\\)\\.\\nUse list_agents\\(\\{\\}\\) to find your collaborator agents and their names\\.$",
+          "zh": "你是 agent \"$1\" 委派的子代理。\n你的名字是 \"$2\"。\n你的协作树的 root agent 是 \"$3\"。\n\n要给其他 agent 发消息，用 send_message({ agent: \"<agent-name>\", message: \"...\" })。\n用 list_agents({}) 找到你的协作 agent 以及它们的名字。"
+        },
+        {
+          "capture": "^You are a subagent delegated by agent \"(.*?)\"\\.\\nYour name is \"(.*?)\"\\.\\nThe root agent of your collaboration tree is \"(.*?)\"\\.\\n\\nTo message other agents, use send_message\\(\\{ agent: \"<agent-name>\", message: \"\\.\\.\\.\" \\}\\)\\.$",
+          "zh": "你是 agent \"$1\" 委派的子代理。\n你的名字是 \"$2\"。\n你的协作树的 root agent 是 \"$3\"。\n\n要给其他 agent 发消息，用 send_message({ agent: \"<agent-name>\", message: \"...\" })。"
+        },
+        {
+          "capture": "^You are a subagent delegated by agent \"(.*?)\"\\.\\nYour name is \"(.*?)\"\\.\\nThe root agent of your collaboration tree is \"(.*?)\"\\.\\n\\nUse list_agents\\(\\{\\}\\) to find your collaborator agents and their names\\.$",
+          "zh": "你是 agent \"$1\" 委派的子代理。\n你的名字是 \"$2\"。\n你的协作树的 root agent 是 \"$3\"。\n\n用 list_agents({}) 找到你的协作 agent 以及它们的名字。"
+        },
+        {
+          "capture": "^You are a subagent delegated by agent \"(.*?)\"\\.\\nYour name is \"(.*?)\"\\.\\nThe root agent of your collaboration tree is \"(.*?)\"$",
+          "zh": "你是 agent \"$1\" 委派的子代理。\n你的名字是 \"$2\"。\n你的协作树的 root agent 是 \"$3\"。"
+        },
+        {
+          "capture": "^Your agent id is \"(.*?)\"\\. Your subagent tree root is unavailable\\. Continue independent work; subagent discovery and messaging require an active root\\.$",
+          "zh": "你的 agent id 是 \"$1\"。你的子代理树 root 当前不可用。继续做独立的工作；子代理发现与消息收发需要有一个活跃的 root。"
+        }
+      ]
     },
     "harness:source": {
       "match": "^Current DeepSeek Harness implementation checkout: \"(.*)\"\\.$",
@@ -66,6 +105,10 @@
         {
           "exact": "Approval prompts are disabled in this session: actions that require approval are rejected automatically — do not request sandbox escalation (do not set `sandbox_permissions`).",
           "zh": "本会话已关闭审批提示：需要审批的动作会被自动拒绝——不要请求沙箱提权（不要设置 `sandbox_permissions`）。"
+        },
+        {
+          "exact": "Approval prompts are enabled in this session: operations that require approval may ask through the configured answerers; without an available answerer, the request fails closed.",
+          "zh": "本会话已启用审批提示：需要审批的操作可能通过已配置的应答方发起询问；没有可用应答方时，请求按失败关闭处理。"
         },
         {
           "exact": "Approval policy: ask. Operations that require approval may ask through the configured answerers; without an available answerer, the request fails closed.",

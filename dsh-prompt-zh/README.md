@@ -87,7 +87,9 @@ Run it after a DSH upgrade and it tells you exactly what needs translating — t
 
 The bundled dictionary is `dict/zh.json`. An entry may be a bare string, or an object with `zh` plus one matcher: `exact` (verbatim match), `match` (whole-text regex replace, `$1` allowed), or `capture` (regex used only to extract values, substituted into `zh`). `variants` tries several rules in order; `en` is a drift baseline written back by the build script and never used for matching; `force` bypasses the already-Chinese rule.
 
-The bundled dictionary is calibrated against the prompt DSH `0.2.1-rc.5` actually emits (Windows desktop profile): 25 sections, 6 contexts, 60 tools, and 244 parameter descriptions, with 0 `missing` and 0 `drift` in that assembly — reproduce with `scripts/selftest.mjs` and `scripts/replay.mjs`.
+The bundled dictionary is calibrated against the prompt DSH `0.2.2-rc.5` actually emits (Windows desktop profile): 23 sections, 6 contexts, 46 tools, and 153 parameter descriptions, with 0 `missing` and 0 `drift` in that assembly — reproduce with `scripts/selftest.mjs` and `scripts/replay.mjs`. The dictionary itself keeps 28 sections and 63 tools because it also carries entries for the macOS `bash` executor, other profiles, and bundles this Windows profile does not load; those entries simply never match elsewhere.
+
+DSH 0.2.2 made tool schemas provider-owned: `SystemPrompt.assemble()` overwrites the waterfall's `tools` with the schemas collected from `ctx.tools`. The plugin therefore translates tool descriptions by rewriting the registered tool definitions in place (`lib/tool-defs.js`), restoring the originals on unload. On 0.2.1 and earlier, where the assembly still carries `tools`, the waterfall path is used instead. If the host freezes tool definitions, the plugin degrades to sections-only and logs a warning rather than failing to boot.
 
 Eight of those entries translate the third-party `dsh-ops` bundle (`ops_*` tools and its `dsh-ops:discovery-tools` section) and live in `scripts/translations/80-third-party-dsh-ops.json`: they never match unless that bundle is installed, and then they localize it too.
 
@@ -107,6 +109,16 @@ node scripts/replay.mjs --with-missing                    # see a whole assembly
 
 `scripts/translations/*.json` is the hand-written layer (key → Chinese); `dict/zh.json` is generated and additionally carries the `en` baselines. The self-test needs no host: it replays every English string from the report through the matching rules, including the variant branches the report does not currently exercise. Without a report it falls back to the dictionary's own `en` baselines and adds an upstream-churn simulation — rewording, a new tool, a renamed parameter, a regex that stops matching — asserting how each one degrades.
 
+Reproducing the 0.2.2 report (without restarting the running desktop app): copy the plugin into `$DSH_HOME/profiles/<name>`, pin a `reportPath`, and run the installed desktop runtime headlessly:
+
+```sh
+ELECTRON_RUN_AS_NODE=1 "DeepSeek Harness.exe" --expose-internals \
+  "<resources>/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js" \
+  --profile <name> "hi"
+```
+
+The assembly happens before the model call, so a missing API key does not matter — the report is already on disk. Since 0.2.2 the report also lists tool definitions: the plugin records what it rewrote through `ctx.tools.definitions()`. A desktop-profile report can also be borrowed temporarily: append `- id: prompt-zh / name: dsh-prompt-zh / config: { reportPath: … }` to that profile's `cordis.patch.yml`, wait one assembly, then revert it.
+
 ## What happens when DSH updates
 
 | Upstream change | Is the Chinese still there? | Reported status |
@@ -115,14 +127,16 @@ node scripts/replay.mjs --with-missing                    # see a whole assembly
 | A new tool / parameter / section | Everything else stays Chinese; only that item is English | `missing` |
 | A dynamic section changed shape | That one falls back to English | `drift` |
 | A section or tool was renamed | That one falls back to English | `missing` (rebuilding also names the orphaned entries) |
-| The assembly hook itself changed shape | Needs a code change (~30 lines, all in `lib/translate.js`) | — |
+| Tool schemas moved out of the assembly (0.2.2) | Yes — the plugin now rewrites the registered tool definitions instead | — |
+| The assembly hook itself changed shape | Needs a code change (about 30 lines in `lib/translate.js`, or in `lib/tool-defs.js` for tool schemas) | — |
 
 Degradation is per entry, never the whole prompt — which is the difference from an English-phrase table.
 
 ## Known limits
 
 - The fixed first line of the runtime-context snapshot (`Current runtime context. This snapshot supersedes earlier runtime-context snapshots.`) is joined **after** the assembly waterfall, so this plugin cannot reach it.
-- **Since DSH 0.2.1 the whole runtime-context snapshot is out of reach.** The text the model sees is re-resolved by `SystemPrompt.refreshContext()` from the registered providers *after* the assembly waterfall (`step()` in `dsh-agent-loop` renders it that way), so any `context.text` this plugin rewrote is discarded there. The coverage report still says `translated`, because it reports what happened inside the waterfall. Affected: `sandbox:policy`, `approval:policy`, `working-directory:current`, `team:identity`, `harness:source`, `app:web-surface`. Sections and tool descriptions are rendered from the assembly itself, so they stay translated. Fixing it needs a later hook (an `agent/pre-step` message rewrite), which is a separate change; the path did work on 0.1.7.
+- **Since DSH 0.2.1 the whole runtime-context snapshot is out of reach.** The text the model sees is re-resolved by `SystemPrompt.refreshContext()` from the registered providers *after* the assembly waterfall (`step()` in `dsh-agent-loop` renders it that way), so any `context.text` this plugin rewrote is discarded there. The coverage report still says `translated`, because it reports what happened inside the waterfall. Affected: `sandbox:policy`, `approval:policy`, `working-directory:current`, `subagent:identity`, `harness:source`, `app:web-surface`. Sections and tool descriptions are rendered from the assembly itself, so they stay translated. Fixing it needs a later hook (an `agent/pre-step` message rewrite), which is a separate change; the path did work on 0.1.7.
+- **Tool translation rewrites registered definitions.** Since 0.2.2 the plugin edits `definition.description` and the `description` fields of `definition.parameters` in place (`lib/tool-defs.js`) and restores the originals on unload. This is deliberate: the assembly waterfall receives no tool array and cannot replace provider-owned declarations. Only the global view is covered (`ctx.tools.definitions()` without a scope); tools registered through an agent's own `agent.ctx` stay English. If a future DSH freezes tool definitions, the plugin logs a warning and keeps translating sections.
 - **There is no thinking-language switch to flip.** Neither DSH nor the DeepSeek adapter sends such an instruction (the request carries only `output_config.effort` and `thinking.type`), so "think in Chinese" can only ride the system prompt — it is a request, not an enforcement, and the model may still occasionally think in English.
 - With an agent preset that sets `complete: true`, DSH replaces the whole section list with that one section (the copy taken **before** the waterfall), so the section this plugin registers (including the Chinese-thinking one) and all section translation stop applying; contexts and tool descriptions are unaffected.
 - The Chinese-thinking section has a fixed position (last, order 20000). DSH's scoped layer shadows the global layer by section name, so any agent preset or plugin that registers a `prompt-zh:thinking-language` section of its own replaces both its position and its wording.

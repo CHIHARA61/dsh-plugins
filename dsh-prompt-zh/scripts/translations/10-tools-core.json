@@ -1,7 +1,7 @@
 {
   "tools": {
     "ask_user_question": {
-      "description": "需要确认、选择或补充信息才能继续时，向用户提一个简洁的问题。",
+      "description": "需要确认、选择或补充信息才能继续时，向用户提一个简洁的问题。某个答案项既没有选中任何选项、也没有自定义内容时，表示用户跳过了那个问题：不带这一项继续，不要再问一次，也不要把跳过当作许可。",
       "parameters": {
         "properties.questions.description": "要继续之前要问用户的问题。",
         "properties.questions.items.properties.id.description": "这个问题的稳定 id；答案里会回显它。",

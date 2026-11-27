@@ -1,52 +1,39 @@
 {
   "tools": {
     "schedule_create": {
-      "description": "在当前会话里创建一个提醒，到点后把 prompt 投递出来。计时参数只能给一个：after_seconds、at、every_seconds、daily、weekly 或 cron。时区里不存在的本地时间会被跳过；重复的本地时间只在较早的那一刻触发一次。停机之后，重复提醒只会投递最近一次错过的那次。崩溃之后投递可能重复。",
+      "description": "创建一个定时任务。每次 rrule 触发时，prompt 作为一条来自用户的定时消息投递给目标会话。返回结果包含任务 id，以及下一次触发的时间（scheduledAt 为 UTC，scheduledAtLocal 为 rrule 所属时区的本地时间）。停机之后，只会投递最近一次错过的那次。崩溃之后投递可能重复。",
       "parameters": {
-        "properties.prompt.description": "到点时要展示的提醒内容。",
-        "properties.title.description": "用用户语言写的简洁任务名，最多 120 个字符。只写核心动作与对象；保留 PR 号、分支名这类必要的目标标识。不要写执行频率（如 daily、hourly）、计划日期/时间、时区、任务状态，也不要写配置与执行细节（如只读模式、profile-tag 过滤），即使这些内容本来就嵌在请求或现有标题里也一样。不要追加括注。把调度信息放进计时参数，把执行指令放进 prompt。",
-        "properties.after_seconds.description": "延迟秒数，整数。",
-        "properties.every_seconds.description": "固定间隔秒数，整数，至少 60，与创建时刻对齐；用 schedule_update 改它时会重新对齐到保存时刻。",
-        "properties.daily.description": "每天在某个本地时间。",
-        "properties.daily.properties.time.description": "HH:mm:ss，可带 1-3 位小数，例如 23:00:00。",
-        "properties.daily.properties.time_zone.description": "UTC 或 IANA Area/Location，例如 Asia/Shanghai。",
-        "properties.weekly.description": "在指定的星期几、某个本地时间。",
-        "properties.weekly.properties.time.description": "HH:mm:ss，可带 1-3 位小数，例如 09:00:00。",
-        "properties.weekly.properties.time_zone.description": "UTC 或 IANA Area/Location，例如 Asia/Shanghai。",
-        "properties.weekly.properties.weekdays.description": "ISO 星期几，周一为 1、周日为 7，不得重复。",
-        "properties.cron.description": "某个时区下的五字段 Vixie cron 表达式。",
-        "properties.cron.properties.expression.description": "分 时 日 月 星期，例如 \"*/15 9-17 * * 1-5\"。两个「日」字段都被限定时，只要其中一个匹配，该日期就算匹配。",
-        "properties.cron.properties.time_zone.description": "UTC 或 IANA Area/Location，例如 Asia/Shanghai。",
-        "properties.at.description": "绝对目标：带偏移的 RFC 3339 日期时间，或者本地日期、时间加 IANA time_zone。"
+        "properties.title.description": "用用户语言写的任务名，最多 120 个字符：动作加对象。不要写计时、状态、id 与括注后缀。",
+        "properties.prompt.description": "每次触发时投递的指令。",
+        "properties.rrule.description": "支持的 RFC 5545 子集：一行 DTSTART、一个换行、一行 RRULE。DTSTART 以 Z 结尾表示 UTC，或用 TZID 带一个 IANA 时区；UTC+5 这类固定偏移写成 Etc/GMT-5（符号相反）。DTSTART 必须是一个存在的本地时间。带 TZID 的规则在夏令时切换前后保持本地时钟时间；生成的不存在本地时间会被跳过，重复出现的本地时间只在较早的那一刻触发一次。DTSTART 可以在过去；投递从创建之后的第一次触发开始。一次性投递写成 RRULE:FREQ=DAILY;COUNT=1。不支持 SECONDLY；BYSECOND 只取一个值。COUNT 至多 1000；更长的规则用 UNTIL。MINUTELY 与 HOURLY 不接受任何 BY 部分，所以选时刻要用 DAILY 或 WEEKLY 加 BYHOUR 与 BYMINUTE。BYMONTHDAY 与序数 BYDAY 需要 MONTHLY 或 YEARLY；BYYEARDAY 与 BYWEEKNO 需要 YEARLY。序数 BYDAY 不能与 BYWEEKNO 组合。每个 FREQ 周期在 BYSETPOS 之前至多 10080 个候选，BYSETPOS 至多接受 31 个值。UNTIL 是一个以 Z 结尾的 UTC 时刻。示例：\"DTSTART;TZID=Asia/Singapore:20260901T080000\\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1\"",
+        "properties.target.description": "this_session 投递到本会话；new_once 每次投递到同一个新会话（在第一次投递时打开）；new 每次投递都打开一个不同的新会话。新会话使用本会话的工作目录与 preset。用 this_session 或 new_once 时，一次投递会等上一次结束后再进行，并且只投递期间错过的最新一次。提醒以及对本对话的后续追问用 this_session；独立的工作（例如周期性报告），以及用户要求新对话时，用 new_once 或 new。"
       }
     },
-    "schedule_delete": {
-      "description": "删除当前会话里的一个提醒，无论它是活动的还是已失效的。删除不会撤回已经排进队列的提醒消息。",
+    "schedule_edit": {
+      "description": "按 id 更新、暂停、恢复或删除一个定时任务。删除不会撤回已排队的消息。",
       "parameters": {
-        "properties.id.description": "确切的提醒 id。"
+        "properties.id.description": "任务 id。",
+        "properties.action.description": "update 应用给出的字段（至少一个）；delete 删除任务。",
+        "properties.title.description": "用用户语言写的任务名，最多 120 个字符：动作加对象。不要写计时、状态、id 与括注后缀。",
+        "properties.prompt.description": "每次触发时投递的新指令。",
+        "properties.rrule.description": "新的重复规则，格式同 schedule_create 的 rrule。",
+        "properties.target.description": "省略则保留目标及其创建时的设置。提供 target 会替换它们；new_once 会预留一个不同的 Session。新的 target 会捕获本 Session 的工作目录与 preset。可选值与 schedule_create 相同。",
+        "properties.active.description": "false 暂停任务；true 仅在它的计时还有未来触发时恢复。否则请提供新的 rrule。",
+        "properties.expectedUpdatedAt.description": "最近一次返回该任务的结果里的 updatedAt；如果任务在那个结果之后变过，本次结果为 schedule_conflict，且什么都不改。"
       }
     },
     "schedule_list": {
-      "description": "列出当前会话里活动的提醒。"
-    },
-    "schedule_update": {
-      "description": "就地修改一个提醒，保留它的 id。可以给新的 title、prompt，或者至多一个计时参数；省略的字段保持已存的值。要改相对延迟，请新建一个提醒。",
+      "description": "列出定时任务，包括从其他会话创建的任务。活动任务排在前面，按 scheduledAt 排序。",
       "parameters": {
-        "properties.id.description": "schedule_list 返回的提醒 id。",
-        "properties.title.description": "新的任务名；遵循 schedule_create 的标题规则。",
-        "properties.prompt.description": "新的提醒内容。",
-        "properties.every_seconds.description": "固定间隔秒数，整数，至少 60，与创建时刻对齐；用 schedule_update 改它时会重新对齐到保存时刻。",
-        "properties.daily.description": "每天在某个本地时间。",
-        "properties.daily.properties.time.description": "HH:mm:ss，可带 1-3 位小数，例如 23:00:00。",
-        "properties.daily.properties.time_zone.description": "UTC 或 IANA Area/Location，例如 Asia/Shanghai。",
-        "properties.weekly.description": "在指定的星期几、某个本地时间。",
-        "properties.weekly.properties.time.description": "HH:mm:ss，可带 1-3 位小数，例如 09:00:00。",
-        "properties.weekly.properties.time_zone.description": "UTC 或 IANA Area/Location，例如 Asia/Shanghai。",
-        "properties.weekly.properties.weekdays.description": "ISO 星期几，周一为 1、周日为 7，不得重复。",
-        "properties.cron.description": "某个时区下的五字段 Vixie cron 表达式。",
-        "properties.cron.properties.expression.description": "分 时 日 月 星期，例如 \"*/15 9-17 * * 1-5\"。两个「日」字段都被限定时，只要其中一个匹配，该日期就算匹配。",
-        "properties.cron.properties.time_zone.description": "UTC 或 IANA Area/Location，例如 Asia/Shanghai。",
-        "properties.at.description": "绝对目标：带偏移的 RFC 3339 日期时间，或者本地日期、时间加 IANA time_zone。"
+        "properties.active.description": "true 只列活动任务；false 只列已暂停与已结束的任务；省略则列全部任务。",
+        "properties.limit.description": "分页大小，1 到 500，默认 100。",
+        "properties.offset.description": "跳过多少个任务，默认 0。"
+      }
+    },
+    "schedule_view": {
+      "description": "按 id 查看一个定时任务。",
+      "parameters": {
+        "properties.id.description": "任务 id。"
       }
     }
   }

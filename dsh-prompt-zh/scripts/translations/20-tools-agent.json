@@ -1,30 +1,14 @@
 {
   "tools": {
     "list_agents": {
-      "description": {
-        "variants": [
-          {
-            "exact": "List the Lead and every durable teammate with an addressable target and current availability. inactive means no turn is executing, not a task result. provisioning and failed describe member creation.",
-            "zh": "列出 Lead 与每一个持久 teammate，给出可寻址的 target 与当前可用状态。inactive 表示没有轮次在执行，而不是任务结果。provisioning 与 failed 描述的是成员创建状态。"
-          },
-          {
-            "exact": "List subagents you started, with their ids, labels, and status. running means it is working; inactive means it is not currently working. You will be notified when a subagent finishes; there is no need to keep checking its status. Use send_message to continue the conversation.",
-            "zh": "列出你启动的子代理，含它们的 id、标签与状态。running 表示正在干活；inactive 表示当前没在干活。子代理结束时运行时会通知你，不必反复查它的状态。用 send_message 继续对话。"
-          }
-        ]
-      },
-      "parameters": {
-        "properties.scope.description": {
-          "en": "children (default) lists direct children, which accept send_message in any status. descendants lists the whole tree below you with each entry's parent session id and depth; entries deeper than 1 accept only interrupt_agent.",
-          "zh": "children（默认）列直接子级，它们在任何状态下都接受 send_message。descendants 列出你下面的整棵树，并给出每一条的父会话 id 与深度；深度大于 1 的条目只接受 interrupt_agent。"
-        }
-      }
+      "description": "列出你的整棵子代理树：root agent 以及所有可达的、可继续的子孙（包括你自己）。每行带名字、描述与状态。子孙的名字是它从 root 出发的路径，例如 reviewer/checker。你可以给子代理树里的任何其他 agent 发消息。running 表示它正在工作；inactive 表示没有轮次在执行，不代表任务完成、成功或失败。corrupt、unsupported 或 unavailable 表示这一行自己的子孙读不出来；这一行本身仍然是一个你可以发消息的成员。你保持活跃期间，直接子级结束时你会收到通知，不必反复查它的状态。用 send_message 继续对话。",
+      "parameters": {}
     },
     "plugin_manager": {
-      "description": "列出当前 profile 里的插件或组合包、启用或停用它们、安装一个组合包，或移除已安装的组合包。每个动作都需要 danger-full-access 权限，或针对本次调用的批准。批准不会改变会话的权限模式。改动影响这个 profile 里的每一个会话。先列出以取得确切的标识符。安装软件包可能执行已放行的构建脚本。live profile 的改动立即生效；startup profile 需要重启。不兼容的 DSH peer 依赖会阻止安装与激活。版本豁免有崩溃与数据丢失风险：授予之前先警告用户，并取得用户对确切的插件与运行时版本的明确许可。",
+      "description": "列出当前 profile 里的插件或组合包、启用或停用它们、安装一个组合包，或移除已安装的组合包。每个动作都需要 danger-full-access 权限，或针对本次调用的批准。批准不会改变会话的权限模式。改动影响这个 profile 里的每一个会话。先列出以取得确切的标识符。安装软件包可能执行已放行的构建脚本。live profile 的改动立即生效，包括升级已安装的软件包；结果中带 nextStep 的表示改动没有生效，nextStep 说明该做什么或该告诉用户什么。未满足的 DSH 版本要求（engines.dsh，其次 DSH peer 依赖）会阻止安装与激活。版本豁免有崩溃与数据丢失风险：授予之前先警告用户，并取得用户对确切的插件与运行时版本的明确许可。",
       "parameters": {
+        "properties.target.description": "按 action 而定：插件条目 id、组合包名，或安装 spec。对于 Official 目录条目，请把 list_bundles 的 installTarget.spec 传给 install_bundle。",
         "properties.action.description": "管理操作。",
-        "properties.target.description": "按 action 而定：插件条目 id、组合包名，或安装 spec。",
         "properties.enabled.description": "set 类操作必填；安装时默认为 true。对 set_version_exemption，true 表示授予，false 表示撤销。",
         "properties.runtimeVersion.description": "用于 set_version_exemption：来自 list_version_exemptions 的确切 DSH 版本。target 必须是清单里的 package-name@version，不能是别名或版本范围。",
         "properties.acceptRisk.description": "授予豁免时使用：只有先警告用户可能崩溃与数据丢失、并取得用户对这对确切插件/运行时版本的明确许可之后，才传 true。泛泛的安装许可不算。",
@@ -35,7 +19,7 @@
       }
     },
     "present": {
-      "description": "把已经存在的文件声明为给用户的最终交付物。当用户需要一份单独的文件时才用它，尤其是 Office 文档、电子表格和幻灯片；直接展示在最终答复里就够用时，优先那么做。用户打开的是当前这些文件；它们的内容不会被复制。",
+      "description": "把已经存在的文件声明为给用户的最终交付物。宿主可能只在你这一轮结束后才展示被 present 的文件，所以要在文件定稿之后再调用。如果用户需要更早查看文件（例如在某个会等待用户回答的工具调用之前），就在消息里用链接给出。当用户需要一份单独的文件时才用它，尤其是 Office 文档、电子表格和幻灯片；直接展示在最终答复里就够用时，优先那么做。用户打开的是当前这些文件；它们的内容不会被复制。",
       "parameters": {
         "properties.files.items.properties.path.description": "一个已存在的普通文件的路径。相对路径按会话工作目录解析。",
         "properties.files.items.properties.description.description": "给用户看的简短说明。",
@@ -57,39 +41,10 @@
       }
     },
     "send_message": {
-      "description": {
-        "variants": [
-          {
-            "exact": "Send one message to another Team member. A running target receives it at the nearest step boundary; an inactive target starts or resumes a turn.",
-            "zh": "给另一个 Team 成员发一条消息。目标正在运行时，会在它最近的步骤边界处收到；目标处于 inactive 时，会开始或恢复一个轮次。"
-          },
-          {
-            "exact": "Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation, not the agent's answer.",
-            "zh": "给某个 agent 发一条消息。正在工作的 agent 会在它的下一个步骤收到；空闲的 agent 会用它开一个新轮次。返回的是投递确认，不是该 agent 的回答。"
-          }
-        ]
-      },
+      "description": "给某个 agent 发一条消息。正在工作的 agent 会在它的下一个步骤收到；空闲的 agent 会用它开一个新轮次。返回投递确认。",
       "parameters": {
-        "properties.agent_id.description": {
-          "en": "The agent id of your direct continuable child, or your direct parent when you are a resident continuable child.",
-          "zh": "你的直接可继续子级的 agent id；当你自己是常驻的可继续子级时，也可以是你的直接父级。"
-        },
-        "properties.message.description": {
-          "variants": [
-            {
-              "exact": "Self-contained message for the target.",
-              "zh": "给该目标的自成一体的消息。"
-            },
-            {
-              "exact": "The message to deliver to the agent.",
-              "zh": "要投递给该 agent 的消息。"
-            }
-          ]
-        },
-        "properties.target.description": {
-          "en": "Member target returned by spawn_teammate or list_agents, including lead.",
-          "zh": "spawn_teammate 或 list_agents 返回的成员 target，也包括 lead。"
-        }
+        "properties.agent.description": "你的子代理树里另一个 agent 的名字，由 list_agents 给出。",
+        "properties.message.description": "要投递给该 agent 的消息。"
       }
     },
     "skill": {
@@ -99,43 +54,24 @@
       }
     },
     "subagent": {
-      "description": {
-        "en": "Delegate a self-contained task to a subagent (a separate agent that works in its own context) to offload focused, independent work — research, a scoped implementation, an analysis — so it does not consume this conversation's context. The subagent returns its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its id. The runtime notifies you when it finishes. The child reports results with `send_message`; use `send_message` to steer it while running or continue its conversation after it finishes.",
-        "zh": "把一个自成一体的任务委派给子代理（一个在自己的上下文里工作的独立 agent），以便把需要专注、互不依赖的工作——调研、一个范围明确的实现、一次分析——卸出去，不让它占用本对话的上下文。子代理返回的是它的结果，不是它的中间步骤。本工具会启动一个被独立管理的子代理并立即返回它的 id。它结束时运行时会通知你。子级用 `send_message` 回报结果；要在它运行时转向、或在它结束后继续对话，都用 `send_message`。"
-      },
+      "description": "把一个自成一体的任务委派给子代理（一个在自己的上下文里工作的独立 agent），以便把需要专注、互不依赖的工作——调研、一个范围明确的实现、一次分析——卸出去，不让它占用本对话的上下文。子代理返回的是它的结果，不是它的中间步骤。本工具会启动一个被独立管理的子代理并立即返回它的名字。如果它结束时你仍在线，运行时会自动投递完成通知。除子级在结束前刚给你发过消息外，通知里包含最终答案。要在它运行时转向、或在它结束后继续对话，都用 `send_message`。省略 `provider`、`model` 与 `reasoning_effort` 时使用子级默认值，并回退到兼容的父级取值。",
       "parameters": {
-        "properties.cwd.description": {
-          "en": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent.",
-          "zh": "子级初始的工作目录。相对路径按你当前目录解析；省略则继承你的。之后任一 agent 改动目录互不影响。"
-        },
-        "properties.description.description": {
-          "en": "A short (3-5 word) description of the delegated task, for display.",
-          "zh": "对被委派任务的简短描述（3-5 个词），用于展示。"
-        },
-        "properties.prompt.description": {
-          "en": "The complete, self-contained task for the subagent. It does not share this conversation's context, so include everything it needs.",
-          "zh": "给子代理的完整、自成一体的任务。它不共享本对话的上下文，所以把它需要的一切都写进去。"
-        }
+        "properties.description.description": "对被委派任务的简短描述（3-5 个词），用于展示。使用用户当前请求的语言。",
+        "properties.name.description": "可选的子代理短名，在你创建的子代理中唯一：小写字母、数字与连字符，以字母开头，最多 32 个字符；lead 留给 root agent。省略时按 agent-1、agent-2 依次命名。",
+        "properties.provider.description": "子级 LLM provider id；需要同时给 `model`。",
+        "properties.model.description": "该 provider 内的模型 id；需要同时给 `provider`。",
+        "properties.reasoning_effort.description": "推理强度 id；需要同时给 `provider` 与 `model`。省略则使用所选模型的默认值，即使它与父级或配置路由一致。",
+        "properties.cwd.description": "子级初始的工作目录。相对路径按你当前目录解析；省略则继承你的。之后任一 agent 改动目录互不影响。",
+        "properties.prompt.description": "给子代理的完整、自成一体的任务。它不共享本对话的上下文，所以把它需要的一切都写进去。"
       }
     },
     "subagent_fork": {
-      "description": {
-        "en": "Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn). Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself. You receive its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its id. The runtime notifies you when it finishes. The child reports results with `send_message`; use `send_message` to steer it while running or continue its conversation after it finishes.",
-        "zh": "把任务委派给一个继承本对话的子代理：子 agent 以本对话到目前为止的所有已完成轮次作为初始上下文（它看不到当前还没结束的这一轮）。当子任务建立在本对话的上下文之上时——一次后续分析、一次评审、一次继续——用它，而不必让这项工作占用本对话的上下文。你收到的是它的结果，不是它的中间步骤。本工具会启动一个被独立管理的子代理并立即返回它的 id。它结束时运行时会通知你。子级用 `send_message` 回报结果；要在它运行时转向、或在它结束后继续对话，都用 `send_message`。"
-      },
+      "description": "把任务委派给一个继承本对话的子代理：子 agent 以本对话到目前为止的所有已完成轮次作为初始上下文（它看不到当前还没结束的这一轮）。当子任务建立在本对话的上下文之上时——一次后续分析、一次评审、一次继续——用它，而不必让这项工作占用本对话的上下文。你收到的是它的结果，不是它的中间步骤。本工具会启动一个被独立管理的子代理并立即返回它的名字。如果它结束时你仍在线，运行时会自动投递完成通知。除子级在结束前刚给你发过消息外，通知里包含最终答案。要在它运行时转向、或在它结束后继续对话，都用 `send_message`。",
       "parameters": {
-        "properties.cwd.description": {
-          "en": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent.",
-          "zh": "子级初始的工作目录。相对路径按你当前目录解析；省略则继承你的。之后任一 agent 改动目录互不影响。"
-        },
-        "properties.description.description": {
-          "en": "A short (3-5 word) description of the delegated task, for display.",
-          "zh": "对被委派任务的简短描述（3-5 个词），用于展示。"
-        },
-        "properties.prompt.description": {
-          "en": "The task for the subagent. It already sees this conversation's completed turns, so build on them freely and state only what is new.",
-          "zh": "给子代理的任务。它已经能看到本对话已完成的轮次，所以可以放心在此基础上展开，只说明新增的内容。"
-        }
+        "properties.description.description": "对被委派任务的简短描述（3-5 个词），用于展示。使用用户当前请求的语言。",
+        "properties.name.description": "可选的子代理短名，在你创建的子代理中唯一：小写字母、数字与连字符，以字母开头，最多 32 个字符；lead 留给 root agent。省略时按 agent-1、agent-2 依次命名。",
+        "properties.cwd.description": "子级初始的工作目录。相对路径按你当前目录解析；省略则继承你的。之后任一 agent 改动目录互不影响。",
+        "properties.prompt.description": "给子代理的任务。它已经能看到本对话已完成的轮次，所以可以放心在此基础上展开，只说明新增的内容。"
       }
     },
     "todo_write": {
@@ -167,15 +103,9 @@
       }
     },
     "wait_agent": {
-      "description": {
-        "en": "Wait for the next teammate status, message, or shared-task change after this call starts. This never wakes inactive members and returns noProgress immediately when no other member is running or provisioning. Re-list after wakeup or timeout instead of polling.",
-        "zh": "等待本次调用开始之后的下一个 teammate 状态、消息或共享任务变化。它绝不会唤醒 inactive 成员，并且在没有其他成员处于 running 或 provisioning 时立即返回 noProgress。醒来或超时之后重新列出，而不是轮询。"
-      },
+      "description": "在下一个步骤等待输入，包括 agent 消息、完成通知与用户转向。如果有待处理的新输入，立即返回。`timedOut: false` 表示有待处理的新输入。待处理的输入会在代码执行结束后交给模型。",
       "parameters": {
-        "properties.timeout_ms.description": {
-          "en": "Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000.",
-          "zh": "等待时长，单位毫秒，从 10000 到 3600000。默认为 30000。"
-        }
+        "properties.timeout_ms.description": "等待时长，单位毫秒，从 10000 到 3600000。默认为 30000。"
       }
     },
     "team_task_create": {
@@ -218,6 +148,13 @@
     },
     "load_workspace_dependencies": {
       "description": "获取随包提供的 Python 与库目录的绝对路径，以及随包提供的 Python 发行版版本。载荷提供时也会包含 Node.js 与 pnpm 的路径。Python 包含 numpy、pandas、python-docx、python-pptx、openpyxl、Pillow、lxml 与 XlsxWriter。处理 Office 文件时用这些库，除非用户或工作区指令另选了别的环境。返回了 Node.js 与 pnpm 路径时，就用那个 Node 可执行文件与 pnpm 脚本路径来跑 pnpm。本工具不会改动 PATH 或包管理器设置。"
+    },
+    "list_subagent_models": {
+      "description": "查看可用于显式子代理模型选择的路由。无参数：已授权的 provider。`provider`：该 provider 已授权的模型。`provider` + `model`：该模型及其推理强度。在选择显式子级路由或推理强度时查询。省略可选字段，而不是发送空字符串。",
+      "parameters": {
+        "properties.provider.description": "注册的 LLM provider id。",
+        "properties.model.description": "确切的模型 id；需要同时给 provider。"
+      }
     }
   }
 }
