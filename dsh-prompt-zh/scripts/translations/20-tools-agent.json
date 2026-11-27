@@ -35,7 +35,6 @@
       }
     },
     "read_image": {
-      "description": "读取一个 PNG/JPEG/WebP/GIF 文件，返回图像本身。可以传不带扩展名的路径；格式从文件内容判定，因此规范化过的附件路径可以直接传入，无需复制或改名。Harness 会在下一次模型请求之前校验并把受支持的大图缩小，所以仅仅为了看一眼图片就直接用本工具，不要为此安装图像库或生成缩略图。互不依赖的文件可以小批量并发读取。要求当前模型接受图像输入。",
       "parameters": {
         "properties.file_path.description": "图像文件的路径，由文件系统后端解析。"
       }
@@ -48,7 +47,6 @@
       }
     },
     "skill": {
-      "description": "加载某个可用 skill 的完整说明。当任务点名了某个 skill、或明显匹配它时，先带上该 skill 的确切名字调用本工具，再动手。",
       "parameters": {
         "properties.name.description": "可用 skill 列表里那个确切的 skill 名。"
       }
@@ -75,7 +73,6 @@
       }
     },
     "todo_write": {
-      "description": "为当前工作记录并更新一份结构化的任务清单。每次调用都要发送**整个**列表——它会**替换**上一份列表（没有增量更新，也不能单独改某一项）。用它来规划多步骤工作并展示进度：动手之前为每一个具体步骤加一条 todo。正在被实际推进的每一条 todo 都标成 `in_progress`——工作确实在并行时（例如并发的子代理或后台命令）可以同时有好几条，顺序推进的工作只留一条；只要还有工作没做完，就至少应有一条是 `in_progress`。一条 todo 做完的那一刻就把它标成 `completed`（不要攒着一起标），并且只有全部工作都完成了才允许没有 `in_progress` 项。琐碎的单步任务跳过这份清单。状态取值：`pending`（尚未开始）、`in_progress`（正在做）、`completed`（已完成）。",
       "parameters": {
         "properties.todos.description": "**完整**的任务列表，替换掉之前任何一份列表。",
         "properties.todos.items.properties.content.description": "这条任务是做什么的——一句简短的祈使句。",

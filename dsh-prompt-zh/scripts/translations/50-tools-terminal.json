@@ -14,7 +14,7 @@
       "parameters": {
         "properties.type.description": "已注册的终端后端类型，通常是 \"shell\"。",
         "properties.name.description": "可选的、owner 本地的显示名，例如 \"main\" 或 \"gdb\"。",
-        "properties.cwd.description": "初始工作目录；不是绝对路径时按 Session 当前目录解析。"
+        "properties.cwd.description": "初始工作目录；不是绝对路径时按会话当前目录解析。"
       }
     },
     "terminal_read": {

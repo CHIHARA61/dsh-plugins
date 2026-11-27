@@ -450,7 +450,7 @@
       },
       "description": {
         "en": "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.",
-        "zh": "读取一个 PNG/JPEG/WebP/GIF 文件，返回图像本身。可以传不带扩展名的路径；格式从文件内容判定，因此规范化过的附件路径可以直接传入，无需复制或改名。Harness 会在下一次模型请求之前校验并把受支持的大图缩小，所以仅仅为了看一眼图片就直接用本工具，不要为此安装图像库或生成缩略图。互不依赖的文件可以小批量并发读取。要求当前模型接受图像输入。"
+        "zh": "读取一个 PNG/JPEG/WebP/GIF 文件，返回图像本身。大图会自动缩小；不要为了查看图片而安装图像库或生成缩略图。"
       }
     },
     "skill": {
@@ -462,7 +462,7 @@
       },
       "description": {
         "en": "Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.",
-        "zh": "加载某个可用 skill 的完整说明。当任务点名了某个 skill、或明显匹配它时，先带上该 skill 的确切名字调用本工具，再动手。"
+        "zh": "加载某个 skill 的完整说明。当任务点名了会话 skill 目录里的某个 skill、或明显匹配它时，先调用本工具，再动手。"
       }
     },
     "todo_write": {
@@ -482,7 +482,7 @@
       },
       "description": {
         "en": "Record and update a task list to plan multi-step work and show progress; skip it for trivial single-step tasks. Add one todo per concrete step before you start. While work remains, keep the todos being worked on `in_progress`, several only when work runs in parallel. Mark each todo `completed` as soon as it is done.",
-        "zh": "为当前工作记录并更新一份结构化的任务清单。每次调用都要发送**整个**列表——它会**替换**上一份列表（没有增量更新，也不能单独改某一项）。用它来规划多步骤工作并展示进度：动手之前为每一个具体步骤加一条 todo。正在被实际推进的每一条 todo 都标成 `in_progress`——工作确实在并行时（例如并发的子代理或后台命令）可以同时有好几条，顺序推进的工作只留一条；只要还有工作没做完，就至少应有一条是 `in_progress`。一条 todo 做完的那一刻就把它标成 `completed`（不要攒着一起标），并且只有全部工作都完成了才允许没有 `in_progress` 项。琐碎的单步任务跳过这份清单。状态取值：`pending`（尚未开始）、`in_progress`（正在做）、`completed`（已完成）。"
+        "zh": "记录并更新一份任务清单，用于规划多步骤工作并展示进度；琐碎的单步任务跳过它。动手之前，为每一个具体步骤加一条 todo。只要还有工作没做完，就让正在推进的 todo 保持 `in_progress`，只有工作确实并行时才同时有多条。每条 todo 一做完就标成 `completed`。"
       }
     },
     "list_agents": {
@@ -1054,7 +1054,7 @@
         },
         "properties.cwd.description": {
           "en": "Initial working directory, relative to the Session current directory when not absolute.",
-          "zh": "初始工作目录；不是绝对路径时按 Session 当前目录解析。"
+          "zh": "初始工作目录；不是绝对路径时按会话当前目录解析。"
         }
       },
       "description": {
